@@ -1,4 +1,4 @@
-const CACHE_NAME = 'radios-py-v1.2';
+const CACHE_NAME = 'radios-py-v6';
 const ASSETS = [
   '/radioslocalespy/',
   '/radioslocalespy/index.html',
