@@ -1008,10 +1008,17 @@
       }).join("");
     }
 
+const WORKER_PROXY = "https://radio-proxy.arielher89.workers.dev/?url=";
+
     function normalizeStreamUrl(rawUrl) {
-      let url = (rawUrl || "").trim();
-      if (window.location.protocol === "https:" && url.startsWith("http://")) {
-        url = "https://" + url.slice(7);
+      const url = (rawUrl || "").trim();
+      const needsProxy =
+        url.startsWith("http://") ||
+        url.includes("desdeparaguay.net") ||
+        url.includes("asurahosting.com");
+
+      if (needsProxy) {
+        return WORKER_PROXY + encodeURIComponent(url);
       }
       return url;
     }
