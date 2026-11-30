@@ -1044,8 +1044,6 @@
 
       cleanupHls();
       audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
 
       if (isHls && typeof Hls !== "undefined" && Hls.isSupported()) {
         hlsInstance = new Hls({ enableWorker: true });
