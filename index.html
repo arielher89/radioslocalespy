@@ -1,990 +1,947 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Radios PY — Sintonizador en Vivo</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Font Awesome para iconografía nítida -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        zinc: {
-                            850: '#1f1f23',
-                            925: '#121215',
-                            950: '#09090b',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Radios PY - Emisoras Locales en Vivo</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <meta name="theme-color" content="#0f172a">
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    :root {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --bg-card-hover: #273549;
+      --bg-player: #0b1120;
+      --accent: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.25);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --danger: #ef4444;
+    }
 
-    <style>
-        /* Estilos personalizados para scrollbars y animaciones de ecualizador */
-        body {
-            background-color: #09090b;
-            color: #f4f4f5;
-            font-family: 'Inter', sans-serif;
-            -webkit-tap-highlight-color: transparent;
-        }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
 
-        /* Scrollbar minimalista */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #09090b;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #27272a;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #3f3f46;
-        }
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      padding-bottom: 110px;
+      min-height: 100vh;
+    }
 
-        /* Ocultar barra de desplazamiento en filtros horizontales móviles */
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
+    /* Header & Search */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+    }
 
-        /* Animación de barras de ecualizador en vivo */
-        @keyframes eq-bar {
-            0%, 100% { height: 25%; }
-            50% { height: 100%; }
-        }
-        .eq-1 { animation: eq-bar 0.8s ease-in-out infinite; }
-        .eq-2 { animation: eq-bar 0.6s ease-in-out infinite 0.2s; }
-        .eq-3 { animation: eq-bar 0.9s ease-in-out infinite 0.4s; }
+    .header-top {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
 
-        /* Estilo personalizado para el input range de volumen */
-        input[type=range].volume-slider {
-            -webkit-appearance: none;
-            background: transparent;
-        }
-        input[type=range].volume-slider::-webkit-slider-runnable-track {
-            height: 4px;
-            border-radius: 999px;
-            background: #27272a;
-        }
-        input[type=range].volume-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            height: 12px;
-            width: 12px;
-            border-radius: 50%;
-            background: #10b981;
-            margin-top: -4px;
-            cursor: pointer;
-            transition: transform 0.15s ease;
-        }
-        input[type=range].volume-slider:hover::-webkit-slider-thumb {
-            transform: scale(1.25);
-        }
-    </style>
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+
+    .brand-text h1 {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-badge {
+      font-size: 10px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-text p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 240px;
+      max-width: 440px;
+      position: relative;
+    }
+
+    .search-box input {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 10px 14px 10px 38px;
+      border-radius: 999px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: var(--text-muted);
+    }
+
+    .status-pill {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* Filter Chips */
+    .filters {
+      max-width: 1200px;
+      margin: 12px auto 0;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+
+    .filters::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--text-main);
+    }
+
+    .chip.active {
+      background: var(--accent);
+      color: #064e3b;
+      font-weight: 600;
+      border-color: var(--accent);
+    }
+
+    /* Grid */
+    main {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 0 20px;
+    }
+
+    .stations-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .station-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .station-card:hover {
+      background: var(--bg-card-hover);
+      transform: translateY(-2px);
+    }
+
+    .station-card.playing {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), 0 8px 20px var(--accent-glow);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .station-logo {
+      width: 54px;
+      height: 54px;
+      border-radius: 12px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      object-fit: cover;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 18px;
+      overflow: hidden;
+    }
+
+    .station-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .station-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .station-name {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+
+    .station-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .station-tags {
+      display: flex;
+      gap: 4px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      font-size: 10px;
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-muted);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .fav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 50%;
+      transition: transform 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+
+    .fav-btn:hover {
+      transform: scale(1.15);
+    }
+
+    .fav-btn.active {
+      color: #f43f5e;
+    }
+
+    /* Toast Alert */
+    .toast {
+      position: fixed;
+      top: 80px;
+      right: 20px;
+      background: #1e293b;
+      border: 1px solid var(--danger);
+      color: #fca5a5;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      z-index: 60;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      max-width: 340px;
+    }
+
+    .toast.show {
+      display: flex;
+    }
+
+    /* Bottom Player */
+    .player-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(11, 17, 32, 0.96);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border);
+      padding: 12px 20px;
+      z-index: 50;
+    }
+
+    .player-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .now-playing {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .player-logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .player-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .player-details {
+      min-width: 0;
+    }
+
+    .player-title {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-status {
+      font-size: 12px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .player-status.error {
+      color: #fca5a5;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .play-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: none;
+      color: #064e3b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px var(--accent-glow);
+      transition: transform 0.15s;
+    }
+
+    .play-btn:hover {
+      transform: scale(1.06);
+    }
+
+    .volume-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .volume-box input[type="range"] {
+      width: 90px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+      grid-column: 1 / -1;
+    }
+
+    @media (max-width: 600px) {
+      .volume-box {
+        display: none;
+      }
+      .status-pill {
+        display: none;
+      }
+    }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col pb-32 selection:bg-emerald-500/30 selection:text-emerald-200">
+<body>
 
-    <!-- Notificación Toast (reemplaza cualquier uso de alert) -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <!-- Header Superior Fijo con Desenfoque -->
-    <header class="sticky top-0 z-30 bg-zinc-950/85 backdrop-blur-xl border-b border-zinc-800/80">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                
-                <!-- Marca / Logo -->
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                            <i class="fa-solid fa-tower-broadcast text-zinc-950 text-lg"></i>
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Radios PY</h1>
-                                <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-zinc-800 text-emerald-400 border border-emerald-500/20">
-                                    En Vivo
-                                </span>
-                            </div>
-                            <p class="text-xs text-zinc-400">Emisoras locales de Paraguay</p>
-                        </div>
-                    </div>
-
-                    <!-- Contador de estaciones en móvil -->
-                    <div class="md:hidden text-xs text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-lg border border-zinc-800">
-                        <span id="station-count-mobile">0</span> radios
-                    </div>
-                </div>
-
-                <!-- Barra de Búsqueda en Tiempo Real -->
-                <div class="relative flex-1 max-w-md w-full">
-                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
-                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
-                    </div>
-                    <input 
-                        type="text" 
-                        id="search-input" 
-                        placeholder="Buscar emisora, frecuencia (ej. 105.5), ciudad..." 
-                        class="w-full bg-zinc-900/90 hover:bg-zinc-900 focus:bg-zinc-900 text-sm text-white placeholder-zinc-500 pl-10 pr-10 py-2.5 rounded-xl border border-zinc-800 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all"
-                    >
-                    <button 
-                        id="clear-search" 
-                        class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-400 hover:text-white transition-colors"
-                        title="Limpiar búsqueda"
-                    >
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-
-                <!-- Indicador de fuente y contador en escritorio -->
-                <div class="hidden md:flex items-center gap-3 text-xs text-zinc-400">
-                    <span id="data-source-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                        Conectando catálogo...
-                    </span>
-                    <span class="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 font-medium text-zinc-300">
-                        <span id="station-count-desktop">0</span> emisoras
-                    </span>
-                </div>
-            </div>
-
-            <!-- Filtros Rápidos por Categoría / Género -->
-            <div class="mt-4 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="category-filters">
-                <button data-category="all" class="filter-chip active shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all bg-emerald-500 text-zinc-950 shadow-sm shadow-emerald-500/25">
-                    Todas
-                </button>
-                <button data-category="favorites" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800 flex items-center gap-1.5">
-                    <i class="fa-solid fa-heart text-rose-500 text-[11px]"></i>
-                    Favoritas <span id="fav-badge" class="ml-0.5 text-[10px] px-1.5 py-0.2 rounded-full bg-zinc-800 text-zinc-400">0</span>
-                </button>
-                <button data-category="news" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800">
-                    Noticias / Deportes
-                </button>
-                <button data-category="pop" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800">
-                    Pop / Latina
-                </button>
-                <button data-category="rock" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800">
-                    Rock / Clásicos
-                </button>
-                <button data-category="tropical" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all bg-zinc-900 text-zinc-300 hover:bg-zinc-800 border border-zinc-800">
-                    Cumbia / Tropical
-                </button>
-            </div>
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-icon">PY</div>
+        <div class="brand-text">
+          <h1>Radios PY <span class="live-badge">EN VIVO</span></h1>
+          <p>Emisoras locales de Paraguay</p>
         </div>
-    </header>
+      </div>
 
-    <!-- Contenido Principal: Cuadrícula de Emisoras -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        
-        <!-- Estado de Carga (Skeleton Cards) -->
-        <div id="loading-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            <!-- Se llenan dinámicamente 8 tarjetas skeleton -->
+      <div class="search-box">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="M21 21l-4.35-4.35"></path>
+        </svg>
+        <input type="text" id="searchInput" placeholder="Buscar emisora, frecuencia (ej. 105.5), ciudad...">
+      </div>
+
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span id="stationCount">Cargando emisoras...</span>
+      </div>
+    </div>
+
+    <div class="filters" id="filterBar">
+      <button class="chip active" data-filter="all">Todas</button>
+      <button class="chip" data-filter="fav">♥ Favoritas (<span id="favCount">0</span>)</button>
+      <button class="chip" data-filter="news">Noticias / Deportes</button>
+      <button class="chip" data-filter="pop">Pop / Latina</button>
+      <button class="chip" data-filter="rock">Rock / Clásicos</button>
+      <button class="chip" data-filter="cumbia">Cumbia / Tropical</button>
+    </div>
+  </header>
+
+  <div class="toast" id="toastAlert">
+    <span>⚠️</span>
+    <span id="toastMsg">No se pudo conectar con esta emisora. Prueba otra radio.</span>
+  </div>
+
+  <main>
+    <div class="stations-grid" id="stationsGrid">
+      <div class="empty-state">Sincronizando emisoras activas de Paraguay...</div>
+    </div>
+  </main>
+
+  <div class="player-bar">
+    <div class="player-inner">
+      <div class="now-playing">
+        <div class="player-logo" id="playerLogo">PY</div>
+        <div class="player-details">
+          <div class="player-title" id="playerTitle">Selecciona una emisora</div>
+          <div class="player-status" id="playerStatus">Listo para reproducir</div>
         </div>
+      </div>
 
-        <!-- Cuadrícula Real de Estaciones -->
-        <div id="stations-grid" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            <!-- Tarjetas generadas por JS -->
+      <div class="controls">
+        <button class="fav-btn" id="playerFavBtn" title="Guardar en favoritos">
+          <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+          </svg>
+        </button>
+
+        <button class="play-btn" id="playPauseBtn" title="Reproducir / Pausar">
+          <svg id="playIcon" width="22" height="22" fill="currentColor" viewBox="0 0 24 24">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+        </button>
+
+        <div class="volume-box">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          </svg>
+          <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.85">
         </div>
+      </div>
+    </div>
+  </div>
 
-        <!-- Estado Vacío (Sin resultados) -->
-        <div id="empty-state" class="hidden flex-col items-center justify-center py-20 text-center">
-            <div class="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-500 mb-4">
-                <i class="fa-solid fa-radio text-2xl"></i>
+  <audio id="audioPlayer" crossorigin="anonymous"></audio>
+
+  <script>
+    // Respaldo curado de emisoras locales en caso de fallo de red
+    const FALLBACK_STATIONS = [
+      {
+        stationuuid: "py-abc-cardinal",
+        name: "Radio ABC Cardinal 730 AM",
+        url_resolved: "https://rds3.desdeparaguay.net/abccardinal/abccardinal.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "noticias,deportes,actualidad"
+      },
+      {
+        stationuuid: "py-monumental",
+        name: "Radio Monumental 1080 AM",
+        url_resolved: "https://rds3.desdeparaguay.net/monumental/monumental.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "noticias,deportes,paraguay"
+      },
+      {
+        stationuuid: "py-venus",
+        name: "Radio Venus 105.1 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/venus/venus.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "pop,latina,hits"
+      },
+      {
+        stationuuid: "py-aspen",
+        name: "Radio Aspen 102.7 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/aspen/aspen.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "rock,clasicos,pop"
+      },
+      {
+        stationuuid: "py-rockandpop",
+        name: "Rock & Pop 95.5 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/rockandpop/rockandpop.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "rock,alternativo,clasicos"
+      },
+      {
+        stationuuid: "py-palma",
+        name: "Palma 106.5 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/palma/palma.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "cumbia,tropical,latina"
+      },
+      {
+        stationuuid: "py-farra",
+        name: "Radio Farra 101.3 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/farra/farra.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "cumbia,tropical,pop"
+      }
+    ];
+
+    let allStations = [];
+    let favorites = JSON.parse(localStorage.getItem("radios_py_favs") || "[]");
+    let currentFilter = "all";
+    let searchQuery = "";
+    let currentStation = null;
+    let isPlaying = false;
+    let hlsInstance = null;
+    let toastTimer = null;
+
+    const audio = document.getElementById("audioPlayer");
+    const grid = document.getElementById("stationsGrid");
+    const searchInput = document.getElementById("searchInput");
+    const stationCountEl = document.getElementById("stationCount");
+    const favCountEl = document.getElementById("favCount");
+    const playerTitle = document.getElementById("playerTitle");
+    const playerStatus = document.getElementById("playerStatus");
+    const playerLogo = document.getElementById("playerLogo");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const playIcon = document.getElementById("playIcon");
+    const playerFavBtn = document.getElementById("playerFavBtn");
+    const volumeSlider = document.getElementById("volumeSlider");
+    const toastAlert = document.getElementById("toastAlert");
+    const toastMsg = document.getElementById("toastMsg");
+
+    // Cargar volumen guardado
+    const savedVol = localStorage.getItem("radios_py_vol");
+    if (savedVol !== null) {
+      audio.volume = parseFloat(savedVol);
+      volumeSlider.value = savedVol;
+    } else {
+      audio.volume = 0.85;
+    }
+
+    function showToast(message) {
+      toastMsg.textContent = message;
+      toastAlert.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastAlert.classList.remove("show");
+      }, 4500);
+    }
+
+    // Obtener emisoras activas desde Radio Browser API
+    async function fetchStations() {
+      const endpoints = [
+        "https://de1.api.radio-browser.info/json/stations/search?countrycode=PY&lastcheckok=1&hidebroken=true&order=votes&reverse=true&limit=120",
+        "https://nl1.api.radio-browser.info/json/stations/search?countrycode=PY&lastcheckok=1&hidebroken=true&order=votes&reverse=true&limit=120"
+      ];
+
+      for (const endpoint of endpoints) {
+        try {
+          const res = await fetch(endpoint);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            // Filtrar duplicados exactos por nombre normalizado
+            const seen = new Set();
+            allStations = data.filter(st => {
+              const url = (st.url_resolved || st.url || "").trim();
+              if (!url) return false;
+              const key = st.name.trim().toLowerCase();
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            });
+            updateCounts();
+            renderStations();
+            return;
+          }
+        } catch (err) {
+          console.warn("Reintentando servidor alternativo de Radio Browser...", err);
+        }
+      }
+
+      // Si todos los servidores fallan, usar respaldo local
+      allStations = FALLBACK_STATIONS;
+      updateCounts();
+      renderStations();
+    }
+
+    function updateCounts() {
+      stationCountEl.textContent = `${allStations.length} emisoras activas`;
+      favCountEl.textContent = favorites.length;
+    }
+
+    function toggleFavorite(uuid, event) {
+      if (event) event.stopPropagation();
+      const idx = favorites.indexOf(uuid);
+      if (idx === -1) {
+        favorites.push(uuid);
+      } else {
+        favorites.splice(idx, 1);
+      }
+      localStorage.setItem("radios_py_favs", JSON.stringify(favorites));
+      updateCounts();
+      updatePlayerFavIcon();
+      renderStations();
+    }
+
+    function updatePlayerFavIcon() {
+      if (!currentStation) return;
+      const isFav = favorites.includes(currentStation.stationuuid);
+      playerFavBtn.classList.toggle("active", isFav);
+      playerFavBtn.querySelector("svg").setAttribute("fill", isFav ? "currentColor" : "none");
+    }
+
+    function matchesFilter(station) {
+      const name = (station.name || "").toLowerCase();
+      const tags = (station.tags || "").toLowerCase();
+      const state = (station.state || "").toLowerCase();
+      const text = `${name} ${tags} ${state}`;
+
+      if (searchQuery && !text.includes(searchQuery)) return false;
+
+      if (currentFilter === "fav") {
+        return favorites.includes(station.stationuuid);
+      }
+      if (currentFilter === "news") {
+        return /news|notic|sport|deport|talk|am\b|actualidad|period/.test(text);
+      }
+      if (currentFilter === "pop") {
+        return /pop|latin|hits|top|romantic|disney|venus/.test(text);
+      }
+      if (currentFilter === "rock") {
+        return /rock|classic|clásic|retro|80s|90s|aspen|metal|indie/.test(text);
+      }
+      if (currentFilter === "cumbia") {
+        return /cumbia|tropic|cachaca|folklore|paraguay|farra|palma|vallenato/.test(text);
+      }
+      return true;
+    }
+
+    function renderStations() {
+      const filtered = allStations.filter(matchesFilter);
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="empty-state">No se encontraron emisoras con ese filtro.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(station => {
+        const isFav = favorites.includes(station.stationuuid);
+        const isCurrent = currentStation && currentStation.stationuuid === station.stationuuid;
+        const initials = station.name.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "FM";
+        const tagList = (station.tags || "")
+          .split(",")
+          .map(t => t.trim())
+          .filter(Boolean)
+          .slice(0, 2);
+
+        const logoHtml = station.favicon
+          ? `<img src="${station.favicon}" alt="" onerror="this.parentElement.textContent='${initials}'">`
+          : initials;
+
+        return `
+          <div class="station-card ${isCurrent ? "playing" : ""}" onclick="playStation('${station.stationuuid}')">
+            <div class="station-logo">${logoHtml}</div>
+            <div class="station-info">
+              <div class="station-name" title="${station.name}">${station.name}</div>
+              <div class="station-meta">📍 ${station.state || "Paraguay"} ${station.bitrate ? `• ${station.bitrate}k` : ""}</div>
+              <div class="station-tags">
+                ${tagList.map(t => `<span class="tag">${t}</span>`).join("")}
+              </div>
             </div>
-            <h3 class="text-base font-semibold text-white">No encontramos emisoras</h3>
-            <p class="text-sm text-zinc-400 max-w-sm mt-1">
-                Intenta con otro nombre, frecuencia o cambia el filtro seleccionado.
-            </p>
-            <button id="reset-filters-btn" class="mt-4 px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-white transition-colors">
-                Mostrar todas las radios
+            <button class="fav-btn ${isFav ? "active" : ""}" onclick="toggleFavorite('${station.stationuuid}', event)" title="Favorita">
+              <svg width="19" height="19" fill="${isFav ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+              </svg>
             </button>
-        </div>
-    </main>
+          </div>
+        `;
+      }).join("");
+    }
 
-    <!-- Reproductor Multimedia Persistente Inferior -->
-    <footer id="player-bar" class="fixed bottom-0 inset-x-0 z-40 bg-zinc-950/95 backdrop-blur-2xl border-t border-zinc-800/90 shadow-2xl shadow-black">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-            <div class="flex items-center justify-between gap-3 sm:gap-6">
-                
-                <!-- Izquierda: Información de la Emisora Actual -->
-                <div class="flex items-center gap-3 min-w-0 flex-1">
-                    <div class="relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center overflow-hidden shrink-0">
-                        <img id="player-logo" src="" alt="Logo emisora" class="hidden w-full h-full object-cover">
-                        <div id="player-fallback-icon" class="text-zinc-500 flex items-center justify-center">
-                            <i class="fa-solid fa-tower-broadcast text-xl"></i>
-                        </div>
-                        <!-- Overlay sutil cuando está reproduciendo -->
-                        <div id="player-playing-overlay" class="hidden absolute inset-0 bg-black/40 flex items-end justify-center pb-1.5 gap-0.5">
-                            <span class="w-1 bg-emerald-400 rounded-full eq-1"></span>
-                            <span class="w-1 bg-emerald-400 rounded-full eq-2"></span>
-                            <span class="w-1 bg-emerald-400 rounded-full eq-3"></span>
-                        </div>
-                    </div>
+    function normalizeStreamUrl(rawUrl) {
+      let url = (rawUrl || "").trim();
+      // Evitar bloqueo de contenido mixto en GitHub Pages HTTPS
+      if (window.location.protocol === "https:" && url.startsWith("http://")) {
+        url = "https://" + url.slice(7);
+      }
+      return url;
+    }
 
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-2">
-                            <h2 id="player-title" class="text-sm sm:text-base font-semibold text-white truncate">
-                                Selecciona una radio
-                            </h2>
-                            <!-- Badge de Estado EN VIVO -->
-                            <span id="live-indicator" class="hidden shrink-0 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                                EN VIVO
-                            </span>
-                        </div>
-                        <p id="player-subtitle" class="text-xs text-zinc-400 truncate mt-0.5">
-                            Elige una emisora de la lista para comenzar
-                        </p>
-                    </div>
-                </div>
+    function cleanupHls() {
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+    }
 
-                <!-- Centro: Controles Principales (Play/Pause + Favorito) -->
-                <div class="flex items-center gap-2 sm:gap-4 shrink-0">
-                    <!-- Botón Favorito del Reproductor -->
-                    <button 
-                        id="player-fav-btn" 
-                        disabled
-                        class="w-10 h-10 rounded-full flex items-center justify-center text-zinc-400 hover:text-rose-500 hover:bg-zinc-900 disabled:opacity-30 disabled:pointer-events-none transition-all"
-                        title="Guardar en favoritas"
-                    >
-                        <i class="fa-regular fa-heart text-lg"></i>
-                    </button>
+    function playStation(uuid) {
+      const station = allStations.find(s => s.stationuuid === uuid);
+      if (!station) return;
 
-                    <!-- Botón Principal Play / Pause -->
-                    <button 
-                        id="player-play-btn" 
-                        disabled
-                        class="w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 disabled:bg-zinc-800 disabled:text-zinc-600 text-zinc-950 flex items-center justify-center shadow-lg shadow-emerald-500/20 transition-all"
-                        title="Reproducir / Pausar"
-                    >
-                        <i id="player-play-icon" class="fa-solid fa-play text-lg ml-0.5"></i>
-                    </button>
-                </div>
+      currentStation = station;
+      updatePlayerFavIcon();
+      renderStations();
 
-                <!-- Derecha: Control de Volumen y Estado Técnico (Oculto en móviles muy pequeños) -->
-                <div class="hidden sm:flex items-center justify-end gap-3 flex-1">
-                    <span id="connection-status" class="text-xs font-medium text-zinc-500 mr-2">
-                        En espera
-                    </span>
-                    <button id="mute-btn" class="w-9 h-9 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-900 transition-colors" title="Silenciar">
-                        <i id="volume-icon" class="fa-solid fa-volume-high text-sm"></i>
-                    </button>
-                    <input 
-                        type="range" 
-                        id="volume-slider" 
-                        min="0" 
-                        max="1" 
-                        step="0.02" 
-                        value="0.85" 
-                        class="volume-slider w-24 cursor-pointer"
-                        aria-label="Volumen"
-                    >
-                </div>
-            </div>
-        </div>
-    </footer>
+      const initials = station.name.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "PY";
+      playerTitle.textContent = station.name;
+      playerStatus.textContent = "Conectando señal en vivo...";
+      playerStatus.classList.remove("error");
+      playerLogo.innerHTML = station.favicon
+        ? `<img src="${station.favicon}" alt="" onerror="this.parentElement.textContent='${initials}'">`
+        : initials;
 
-    <!-- Elemento Audio Nativo HTML5 -->
-    <audio id="audio-engine" preload="none" crossorigin="anonymous"></audio>
+      const streamUrl = normalizeStreamUrl(station.url_resolved || station.url);
+      const isHls = streamUrl.toLowerCase().includes(".m3u8");
 
-    <script>
-        /**
-         * ============================================================================
-         * APLICACIÓN RADIOS DE PARAGUAY - LÓGICA Y ESTADO
-         * ============================================================================
-         */
+      cleanupHls();
+      audio.pause();
+      audio.removeAttribute("src");
 
-        // 1. Catálogo de Respaldo (Fallback) con emisoras reales emblemáticas de Paraguay
-        // Se usa automáticamente si la API pública tarda demasiado o tiene problemas de red.
-        const FALLBACK_STATIONS = [
-            {
-                stationuuid: 'py-venus-1051',
-                name: 'Radio Venus 105.1 FM',
-                url_resolved: 'https://rds3.desdeparaguay.net/venus/venus.stream/playlist.m3u8',
-                fallback_url: 'https://streaming.radiosenpy.com:8000/venus',
-                favicon: 'https://cdn-profiles.tunein.com/s96523/images/logod.png',
-                tags: 'pop,top 40,hits,latina,asuncion',
-                state: 'Asunción',
-                bitrate: 128
-            },
-            {
-                stationuuid: 'py-abc-cardinal-730',
-                name: 'ABC Cardinal 730 AM',
-                url_resolved: 'https://rds3.desdeparaguay.net/abccardinal/abccardinal.stream/playlist.m3u8',
-                favicon: 'https://cdn-profiles.tunein.com/s96515/images/logod.png',
-                tags: 'noticias,deportes,actualidad,futbol,asuncion',
-                state: 'Asunción',
-                bitrate: 128
-            },
-            {
-                stationuuid: 'py-monumental-1080',
-                name: 'Radio Monumental 1080 AM',
-                url_resolved: 'https://rds3.desdeparaguay.net/monumental/monumental.stream/playlist.m3u8',
-                favicon: 'https://cdn-profiles.tunein.com/s127762/images/logod.png',
-                tags: 'noticias,deportes,talk,periodismo,asuncion',
-                state: 'Asunción',
-                bitrate: 128
-            },
-            {
-                stationuuid: 'py-rock-and-pop-955',
-                name: 'Rock & Pop 95.5 FM',
-                url_resolved: 'https://rds3.desdeparaguay.net/rockandpop/rockandpop.stream/playlist.m3u8',
-                favicon: 'https://cdn-profiles.tunein.com/s96520/images/logod.png',
-                tags: 'rock,alternativo,clasicos,indie,asuncion',
-                state: 'Asunción',
-                bitrate: 128
-            },
-            {
-                stationuuid: 'py-aspen-1027',
-                name: 'Radio Aspen 102.7 FM',
-                url_resolved: 'https://rds3.desdeparaguay.net/aspen/aspen.stream/playlist.m3u8',
-                favicon: 'https://cdn-profiles.tunein.com/s96522/images/logod.png',
-                tags: 'clasicos,80s,90s,soft rock,adult contemporary,asuncion',
-                state: 'Asunción',
-                bitrate: 128
-            },
-            {
-                stationuuid: 'py-palma-1065',
-                name: 'Palma 106.5 FM',
-                url_resolved: 'https://rds3.desdeparaguay.net/palma/palma.stream/playlist.m3u8',
-                favicon: 'https://cdn-profiles.tunein.com/s149578/images/logod.png',
-                tags: 'tropical,cumbia,cachaca,latina,popular,asuncion',
-                state: 'Asunción',
-                bitrate: 128
-            },
-            {
-                stationuuid: 'py-disney-965',
-                name: 'Radio Disney Paraguay 96.5 FM',
-                url_resolved: 'https://rds3.desdeparaguay.net/radiodisney/radiodisney.stream/playlist.m3u8',
-                favicon: 'https://cdn-profiles.tunein.com/s128588/images/logod.png',
-                tags: 'pop,latina,juvenil,exitos,asuncion',
-                state: 'Asunción',
-                bitrate: 128
-            },
-            {
-                stationuuid: 'py-farra-1013',
-                name: 'Radio Farra 101.3 FM',
-                url_resolved: 'https://rds3.desdeparaguay.net/farra/farra.stream/playlist.m3u8',
-                favicon: 'https://cdn-profiles.tunein.com/s149577/images/logod.png',
-                tags: 'cumbia,reggaeton,tropical,latina,fiesta,asuncion',
-                state: 'Asunción',
-                bitrate: 128
-            }
-        ];
+      if (isHls && typeof Hls !== "undefined" && Hls.isSupported()) {
+        hlsInstance = new Hls({ enableWorker: true });
+        hlsInstance.loadSource(streamUrl);
+        hlsInstance.attachMedia(audio);
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+          audio.play().catch(handlePlayError);
+        });
+        hlsInstance.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            handlePlayError();
+          }
+        });
+      } else {
+        audio.src = streamUrl;
+        audio.play().catch(handlePlayError);
+      }
 
-        // 2. Estado Global de la Aplicación
-        const state = {
-            stations: [],
-            filteredStations: [],
-            favorites: new Set(JSON.parse(localStorage.getItem('radios_py_favs') || '[]')),
-            currentStation: null,
-            isPlaying: false,
-            isLoadingAudio: false,
-            activeCategory: 'all',
-            searchQuery: '',
-            volume: parseFloat(localStorage.getItem('radios_py_vol') || '0.85'),
-            isMuted: false
-        };
+      updateMediaSession(station);
+    }
 
-        // 3. Referencias al DOM
-        const dom = {
-            audio: document.getElementById('audio-engine'),
-            loadingGrid: document.getElementById('loading-grid'),
-            stationsGrid: document.getElementById('stations-grid'),
-            emptyState: document.getElementById('empty-state'),
-            searchInput: document.getElementById('search-input'),
-            clearSearch: document.getElementById('clear-search'),
-            categoryFilters: document.getElementById('category-filters'),
-            favBadge: document.getElementById('fav-badge'),
-            stationCountMobile: document.getElementById('station-count-mobile'),
-            stationCountDesktop: document.getElementById('station-count-desktop'),
-            dataSourceBadge: document.getElementById('data-source-badge'),
-            resetFiltersBtn: document.getElementById('reset-filters-btn'),
-            // Elementos del reproductor
-            playerLogo: document.getElementById('player-logo'),
-            playerFallbackIcon: document.getElementById('player-fallback-icon'),
-            playerPlayingOverlay: document.getElementById('player-playing-overlay'),
-            playerTitle: document.getElementById('player-title'),
-            playerSubtitle: document.getElementById('player-subtitle'),
-            liveIndicator: document.getElementById('live-indicator'),
-            playerFavBtn: document.getElementById('player-fav-btn'),
-            playerPlayBtn: document.getElementById('player-play-btn'),
-            playerPlayIcon: document.getElementById('player-play-icon'),
-            connectionStatus: document.getElementById('connection-status'),
-            muteBtn: document.getElementById('mute-btn'),
-            volumeIcon: document.getElementById('volume-icon'),
-            volumeSlider: document.getElementById('volume-slider'),
-            toastContainer: document.getElementById('toast-container')
-        };
+    function handlePlayError() {
+      isPlaying = false;
+      updatePlayIcon();
+      playerStatus.textContent = "Señal no disponible temporalmente";
+      playerStatus.classList.add("error");
+      showToast("No se pudo conectar con esta emisora. Prueba otra radio.");
+    }
 
-        /**
-         * Muestra una notificación no intrusiva en la esquina superior derecha
-         */
-        function showToast(message, type = 'info') {
-            const toast = document.createElement('div');
-            const colors = {
-                info: 'bg-zinc-900 border-zinc-700 text-zinc-200',
-                success: 'bg-zinc-900 border-emerald-500/40 text-emerald-300',
-                error: 'bg-zinc-900 border-rose-500/40 text-rose-300'
-            };
-            const icons = {
-                info: 'fa-circle-info text-sky-400',
-                success: 'fa-circle-check text-emerald-400',
-                error: 'fa-triangle-exclamation text-rose-400'
-            };
+    function updatePlayIcon() {
+      if (isPlaying) {
+        playIcon.innerHTML = `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`;
+      } else {
+        playIcon.innerHTML = `<polygon points="5 3 19 12 5 21 5 3"></polygon>`;
+      }
+    }
 
-            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-300 translate-y-0 opacity-100 ${colors[type]}`;
-            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
-
-            dom.toastContainer.appendChild(toast);
-            setTimeout(() => {
-                toast.classList.add('opacity-0', '-translate-y-2');
-                setTimeout(() => toast.remove(), 300);
-            }, 3200);
-        }
-
-        /**
-         * Renderiza tarjetas Skeleton mientras se consulta la API
-         */
-        function renderSkeletons() {
-            dom.loadingGrid.innerHTML = Array.from({ length: 8 }).map(() => `
-                <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4 flex items-center gap-4 animate-pulse">
-                    <div class="w-16 h-16 rounded-xl bg-zinc-800 shrink-0"></div>
-                    <div class="flex-1 space-y-2.5">
-                        <div class="h-4 bg-zinc-800 rounded w-3/4"></div>
-                        <div class="h-3 bg-zinc-800/80 rounded w-1/2"></div>
-                        <div class="flex gap-1.5 pt-1">
-                            <div class="h-4 bg-zinc-800/60 rounded-full w-12"></div>
-                            <div class="h-4 bg-zinc-800/60 rounded-full w-14"></div>
-                        </div>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        /**
-         * Consulta la API gratuita de Radio Browser para Paraguay (PY)
-         * Con tiempo de espera máximo (timeout) y respaldo automático
-         */
-        async function fetchParaguayStations() {
-            renderSkeletons();
-            const API_URL = 'https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/PY?hidebroken=true&order=clickcount&reverse=true';
-            
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 6500);
-
-            try {
-                const response = await fetch(API_URL, {
-                    signal: controller.signal,
-                    headers: { 'Accept': 'application/json' }
-                });
-                clearTimeout(timeoutId);
-
-                if (!response.ok) throw new Error('Respuesta no válida del servidor');
-
-                const data = await response.json();
-                
-                // Filtrar emisoras con URL válida y eliminar duplicados evidentes por nombre
-                const seenNames = new Set();
-                const validStations = data
-                    .filter(st => (st.url_resolved || st.url) && st.name)
-                    .map(st => ({
-                        stationuuid: st.stationuuid,
-                        name: st.name.trim(),
-                        url_resolved: st.url_resolved || st.url,
-                        favicon: st.favicon || '',
-                        tags: st.tags || '',
-                        state: st.state || 'Paraguay',
-                        bitrate: st.bitrate || 0
-                    }))
-                    .filter(st => {
-                        const key = st.name.toLowerCase();
-                        if (seenNames.has(key)) return false;
-                        seenNames.add(key);
-                        return true;
-                    });
-
-                if (validStations.length > 0) {
-                    state.stations = validStations;
-                    dom.dataSourceBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Radio Browser API`;
-                } else {
-                    throw new Error('Lista vacía recibida');
-                }
-            } catch (error) {
-                console.warn('Usando catálogo de respaldo local:', error.message);
-                state.stations = FALLBACK_STATIONS;
-                dom.dataSourceBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Catálogo Curado PY`;
-                showToast('Cargado catálogo local seleccionado de Paraguay', 'info');
-            } finally {
-                dom.loadingGrid.classList.add('hidden');
-                dom.stationsGrid.classList.remove('hidden');
-                updateFavoritesBadge();
-                applyFilters();
-            }
-        }
-
-        /**
-         * Clasifica una emisora según sus etiquetas y nombre para los filtros rápidos
-         */
-        function matchesCategory(station, category) {
-            if (category === 'all') return true;
-            if (category === 'favorites') return state.favorites.has(station.stationuuid);
-
-            const text = `${station.name} ${station.tags}`.toLowerCase();
-
-            switch (category) {
-                case 'news':
-                    return /(news|noticia|deporte|sport|talk|actualidad|periodismo|futbol|fútbol|am\b|cardinal|monumental|nanduti|ñanduti|uno\b|780|730|1080|650)/.test(text);
-                case 'pop':
-                    return /(pop|latina|latin|top 40|hits|exitos|éxitos|disney|venus|los 40|urban|reggaeton)/.test(text);
-                case 'rock':
-                    return /(rock|clasic|classic|80s|90s|70s|indie|alternativ|metal|aspen|heidelberg|r&p)/.test(text);
-                case 'tropical':
-                    return /(cumbia|tropical|cachaca|salsa|folklore|polka|guarania|paraguaya|palma|farra|popular|corazon)/.test(text);
-                default:
-                    return true;
-            }
-        }
-
-        /**
-         * Filtra las estaciones según búsqueda y categoría activa, luego renderiza
-         */
-        function applyFilters() {
-            const query = state.searchQuery.toLowerCase().trim();
-
-            state.filteredStations = state.stations.filter(station => {
-                const matchesCat = matchesCategory(station, state.activeCategory);
-                if (!matchesCat) return false;
-
-                if (!query) return true;
-                const searchable = `${station.name} ${station.tags} ${station.state}`.toLowerCase();
-                return searchable.includes(query);
-            });
-
-            dom.stationCountMobile.textContent = state.filteredStations.length;
-            dom.stationCountDesktop.textContent = state.filteredStations.length;
-
-            renderStationsGrid();
-        }
-
-        /**
-         * Genera el HTML de las tarjetas de emisoras
-         */
-        function renderStationsGrid() {
-            if (state.filteredStations.length === 0) {
-                dom.stationsGrid.classList.add('hidden');
-                dom.emptyState.classList.remove('hidden');
-                dom.emptyState.classList.add('flex');
-                return;
-            }
-
-            dom.emptyState.classList.add('hidden');
-            dom.emptyState.classList.remove('flex');
-            dom.stationsGrid.classList.remove('hidden');
-
-            dom.stationsGrid.innerHTML = state.filteredStations.map(station => {
-                const isCurrent = state.currentStation && state.currentStation.stationuuid === station.stationuuid;
-                const isFav = state.favorites.has(station.stationuuid);
-                const tagsList = station.tags
-                    ? station.tags.split(',').map(t => t.trim()).filter(Boolean).slice(0, 2)
-                    : ['Radio PY'];
-
-                return `
-                    <article 
-                        onclick="selectStation('${station.stationuuid}')"
-                        class="group relative bg-zinc-900/70 hover:bg-zinc-850 border ${isCurrent ? 'border-emerald-500/60 bg-zinc-900 shadow-lg shadow-emerald-500/5' : 'border-zinc-800/80 hover:border-zinc-700'} rounded-2xl p-4 flex items-center gap-4 cursor-pointer transition-all duration-200 select-none"
-                    >
-                        <!-- Logo de la Emisora con Fallback Elegante -->
-                        <div class="relative w-16 h-16 rounded-xl bg-zinc-950 border border-zinc-800/90 flex items-center justify-center overflow-hidden shrink-0">
-                            ${station.favicon ? `
-                                <img 
-                                    src="${station.favicon}" 
-                                    alt="${escapeHtml(station.name)}" 
-                                    loading="lazy"
-                                    onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-                                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                >
-                            ` : ''}
-                            <div style="display: ${station.favicon ? 'none' : 'flex'};" class="w-full h-full items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-900 text-zinc-400">
-                                <i class="fa-solid fa-radio text-xl"></i>
-                            </div>
-
-                            <!-- Botón Play flotante sobre el logo -->
-                            <div class="absolute inset-0 bg-black/50 ${isCurrent ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} flex items-center justify-center transition-opacity">
-                                ${isCurrent && state.isPlaying ? `
-                                    <div class="flex items-end gap-1 h-4">
-                                        <span class="w-1 bg-emerald-400 rounded-full eq-1"></span>
-                                        <span class="w-1 bg-emerald-400 rounded-full eq-2"></span>
-                                        <span class="w-1 bg-emerald-400 rounded-full eq-3"></span>
-                                    </div>
-                                ` : `
-                                    <div class="w-9 h-9 rounded-full bg-emerald-500 text-zinc-950 flex items-center justify-center shadow-md">
-                                        <i class="fa-solid ${isCurrent && state.isLoadingAudio ? 'fa-spinner fa-spin' : 'fa-play ml-0.5'} text-sm"></i>
-                                    </div>
-                                `}
-                            </div>
-                        </div>
-
-                        <!-- Detalles de la Emisora -->
-                        <div class="min-w-0 flex-1 pr-6">
-                            <h3 class="text-sm font-semibold ${isCurrent ? 'text-emerald-400' : 'text-white group-hover:text-emerald-300'} truncate transition-colors">
-                                ${escapeHtml(station.name)}
-                            </h3>
-                            <p class="text-xs text-zinc-400 truncate mt-0.5 flex items-center gap-1.5">
-                                <i class="fa-solid fa-location-dot text-[10px] text-zinc-500"></i>
-                                <span>${escapeHtml(station.state || 'Paraguay')}</span>
-                                ${station.bitrate > 0 ? `<span class="text-zinc-600">•</span><span class="text-[11px] text-zinc-500">${station.bitrate}k</span>` : ''}
-                            </p>
-                            <div class="flex flex-wrap gap-1.5 mt-2">
-                                ${tagsList.map(tag => `
-                                    <span class="text-[10px] px-2 py-0.5 rounded-md bg-zinc-800/90 text-zinc-400 border border-zinc-700/50 truncate max-w-[95px]">
-                                        ${escapeHtml(tag)}
-                                    </span>
-                                `).join('')}
-                            </div>
-                        </div>
-
-                        <!-- Botón Favorito (Corazón) -->
-                        <button 
-                            onclick="event.stopPropagation(); toggleFavorite('${station.stationuuid}')"
-                            class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full flex items-center justify-center hover:bg-zinc-800 transition-colors ${isFav ? 'text-rose-500' : 'text-zinc-500 hover:text-zinc-300'}"
-                            title="${isFav ? 'Quitar de favoritas' : 'Agregar a favoritas'}"
-                        >
-                            <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart text-sm"></i>
-                        </button>
-                    </article>
-                `;
-            }).join('');
-        }
-
-        /**
-         * Selecciona y comienza a reproducir una emisora
-         */
-        window.selectStation = function(uuid) {
-            const station = state.stations.find(s => s.stationuuid === uuid);
-            if (!station) return;
-
-            // Si ya está seleccionada, alternar Play / Pause
-            if (state.currentStation && state.currentStation.stationuuid === uuid) {
-                togglePlayPause();
-                return;
-            }
-
-            state.currentStation = station;
-            state.isLoadingAudio = true;
-            state.isPlaying = false;
-
-            updatePlayerUI();
-            renderStationsGrid();
-
-            // Configurar stream y reproducir
-            try {
-                dom.audio.pause();
-                dom.audio.src = station.url_resolved;
-                dom.audio.load();
-                
-                const playPromise = dom.audio.play();
-                if (playPromise !== undefined) {
-                    playPromise.catch(err => {
-                        console.error('Error al iniciar reproducción:', err);
-                        handleStreamError();
-                    });
-                }
-            } catch (e) {
-                handleStreamError();
-            }
-
-            updateMediaSession(station);
-        };
-
-        /**
-         * Alterna reproducción / pausa del stream actual
-         */
-        function togglePlayPause() {
-            if (!state.currentStation) return;
-
-            if (dom.audio.paused) {
-                state.isLoadingAudio = true;
-                updatePlayerUI();
-                // Recargar flujo en vivo para evitar desfase temporal
-                dom.audio.src = state.currentStation.url_resolved;
-                dom.audio.play().catch(() => handleStreamError());
-            } else {
-                dom.audio.pause();
-            }
-        }
-
-        /**
-         * Maneja errores de conexión con la transmisión de audio
-         */
-        function handleStreamError() {
-            state.isLoadingAudio = false;
-            state.isPlaying = false;
-            dom.connectionStatus.textContent = 'Error de transmisión';
-            dom.connectionStatus.className = 'text-xs font-medium text-rose-400 mr-2';
-            dom.playerSubtitle.textContent = 'Señal no disponible temporalmente';
-            updatePlayerControls();
-            renderStationsGrid();
-            showToast('No se pudo conectar con esta emisora. Prueba otra radio.', 'error');
-        }
-
-        /**
-         * Actualiza toda la barra inferior del reproductor
-         */
-        function updatePlayerUI() {
-            const st = state.currentStation;
-            if (!st) return;
-
-            dom.playerTitle.textContent = st.name;
-            dom.playerPlayBtn.disabled = false;
-            dom.playerFavBtn.disabled = false;
-
-            // Actualizar logo del reproductor con fallback
-            if (st.favicon) {
-                dom.playerLogo.src = st.favicon;
-                dom.playerLogo.classList.remove('hidden');
-                dom.playerFallbackIcon.classList.add('hidden');
-                dom.playerLogo.onerror = () => {
-                    dom.playerLogo.classList.add('hidden');
-                    dom.playerFallbackIcon.classList.remove('hidden');
-                };
-            } else {
-                dom.playerLogo.classList.add('hidden');
-                dom.playerFallbackIcon.classList.remove('hidden');
-            }
-
-            // Actualizar estado de favorito en el reproductor
-            const isFav = state.favorites.has(st.stationuuid);
-            dom.playerFavBtn.innerHTML = `<i class="${isFav ? 'fa-solid text-rose-500' : 'fa-regular'} fa-heart text-lg"></i>`;
-
-            // Estado de conexión y subtítulo
-            if (state.isLoadingAudio) {
-                dom.connectionStatus.textContent = 'Conectando...';
-                dom.connectionStatus.className = 'text-xs font-medium text-amber-400 mr-2';
-                dom.playerSubtitle.textContent = 'Estableciendo conexión con el servidor...';
-                dom.liveIndicator.classList.add('hidden');
-            } else if (state.isPlaying) {
-                dom.connectionStatus.textContent = 'En vivo';
-                dom.connectionStatus.className = 'text-xs font-medium text-emerald-400 mr-2';
-                dom.playerSubtitle.textContent = `${st.state || 'Paraguay'}${st.tags ? ' • ' + st.tags.split(',')[0] : ''}`;
-                dom.liveIndicator.classList.remove('hidden');
-            } else {
-                dom.connectionStatus.textContent = 'Pausado';
-                dom.connectionStatus.className = 'text-xs font-medium text-zinc-400 mr-2';
-                dom.playerSubtitle.textContent = `${st.state || 'Paraguay'} • Listo para reproducir`;
-                dom.liveIndicator.classList.add('hidden');
-            }
-
-            updatePlayerControls();
-        }
-
-        function updatePlayerControls() {
-            if (state.isLoadingAudio) {
-                dom.playerPlayIcon.className = 'fa-solid fa-spinner fa-spin text-lg';
-                dom.playerPlayingOverlay.classList.add('hidden');
-            } else if (state.isPlaying) {
-                dom.playerPlayIcon.className = 'fa-solid fa-pause text-lg';
-                dom.playerPlayingOverlay.classList.remove('hidden');
-            } else {
-                dom.playerPlayIcon.className = 'fa-solid fa-play text-lg ml-0.5';
-                dom.playerPlayingOverlay.classList.add('hidden');
-            }
-        }
-
-        /**
-         * Configura MediaSession API para controles en pantalla de bloqueo móvil y teclado
-         */
-        function updateMediaSession(station) {
-            if ('mediaSession' in navigator) {
-                navigator.mediaSession.metadata = new MediaMetadata({
-                    title: station.name,
-                    artist: `${station.state || 'Paraguay'} • En Vivo`,
-                    album: 'Radios PY',
-                    artwork: station.favicon ? [
-                        { src: station.favicon, sizes: '256x256', type: 'image/png' }
-                    ] : []
-                });
-
-                navigator.mediaSession.setActionHandler('play', () => togglePlayPause());
-                navigator.mediaSession.setActionHandler('pause', () => togglePlayPause());
-            }
-        }
-
-        /**
-         * Guarda o quita una estación de favoritos en localStorage
-         */
-        window.toggleFavorite = function(uuid) {
-            if (state.favorites.has(uuid)) {
-                state.favorites.delete(uuid);
-                showToast('Eliminada de tus favoritas', 'info');
-            } else {
-                state.favorites.add(uuid);
-                showToast('Guardada en tus favoritas', 'success');
-            }
-
-            localStorage.setItem('radios_py_favs', JSON.stringify([...state.favorites]));
-            updateFavoritesBadge();
-            
-            if (state.currentStation && state.currentStation.stationuuid === uuid) {
-                updatePlayerUI();
-            }
-
-            if (state.activeCategory === 'favorites') {
-                applyFilters();
-            } else {
-                renderStationsGrid();
-            }
-        };
-
-        function updateFavoritesBadge() {
-            dom.favBadge.textContent = state.favorites.size;
-        }
-
-        /**
-         * Escapa caracteres HTML para evitar inyección de código en nombres/tags externos
-         */
-        function escapeHtml(str) {
-            if (!str) return '';
-            return str
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        // ============================================================================
-        // EVENT LISTENERS (AUDIO, BÚSQUEDA, FILTROS Y VOLUMEN)
-        // ============================================================================
-
-        // Eventos del motor de audio HTML5
-        dom.audio.addEventListener('waiting', () => {
-            state.isLoadingAudio = true;
-            updatePlayerUI();
+    function updateMediaSession(station) {
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: station.name,
+          artist: station.state || "Radio en vivo - Paraguay",
+          album: "Radios PY",
+          artwork: station.favicon ? [{ src: station.favicon, sizes: "256x256", type: "image/png" }] : []
         });
 
-        dom.audio.addEventListener('playing', () => {
-            state.isLoadingAudio = false;
-            state.isPlaying = true;
-            updatePlayerUI();
-            renderStationsGrid();
+        navigator.mediaSession.setActionHandler("play", () => {
+          if (currentStation) playStation(currentStation.stationuuid);
         });
-
-        dom.audio.addEventListener('pause', () => {
-            state.isLoadingAudio = false;
-            state.isPlaying = false;
-            updatePlayerUI();
-            renderStationsGrid();
+        navigator.mediaSession.setActionHandler("pause", () => {
+          audio.pause();
         });
+      }
+    }
 
-        dom.audio.addEventListener('error', () => {
-            if (state.currentStation) {
-                handleStreamError();
-            }
-        });
+    // Eventos del reproductor
+    audio.addEventListener("playing", () => {
+      isPlaying = true;
+      updatePlayIcon();
+      playerStatus.textContent = "● Transmitiendo en vivo";
+      playerStatus.classList.remove("error");
+    });
 
-        // Botones del reproductor
-        dom.playerPlayBtn.addEventListener('click', togglePlayPause);
-        dom.playerFavBtn.addEventListener('click', () => {
-            if (state.currentStation) {
-                toggleFavorite(state.currentStation.stationuuid);
-            }
-        });
+    audio.addEventListener("pause", () => {
+      isPlaying = false;
+      updatePlayIcon();
+      if (!playerStatus.classList.contains("error")) {
+        playerStatus.textContent = "Pausado";
+      }
+    });
 
-        // Control de volumen
-        dom.audio.volume = state.volume;
-        dom.volumeSlider.value = state.volume;
+    audio.addEventListener("error", () => {
+      if (currentStation) handlePlayError();
+    });
 
-        dom.volumeSlider.addEventListener('input', (e) => {
-            const val = parseFloat(e.target.value);
-            state.volume = val;
-            state.isMuted = val === 0;
-            dom.audio.volume = val;
-            dom.audio.muted = state.isMuted;
-            localStorage.setItem('radios_py_vol', val);
-            updateVolumeIcon();
-        });
+    playPauseBtn.addEventListener("click", () => {
+      if (!currentStation) {
+        if (allStations.length > 0) playStation(allStations[0].stationuuid);
+        return;
+      }
+      if (isPlaying) {
+        audio.pause();
+        cleanupHls();
+      } else {
+        playStation(currentStation.stationuuid);
+      }
+    });
 
-        dom.muteBtn.addEventListener('click', () => {
-            state.isMuted = !state.isMuted;
-            dom.audio.muted = state.isMuted;
-            updateVolumeIcon();
-        });
+    playerFavBtn.addEventListener("click", () => {
+      if (currentStation) {
+        toggleFavorite(currentStation.stationuuid);
+      }
+    });
 
-        function updateVolumeIcon() {
-            if (state.isMuted || state.volume === 0) {
-                dom.volumeIcon.className = 'fa-solid fa-volume-xmark text-rose-400 text-sm';
-            } else if (state.volume < 0.5) {
-                dom.volumeIcon.className = 'fa-solid fa-volume-low text-sm';
-            } else {
-                dom.volumeIcon.className = 'fa-solid fa-volume-high text-sm';
-            }
-        }
+    volumeSlider.addEventListener("input", (e) => {
+      audio.volume = parseFloat(e.target.value);
+      localStorage.setItem("radios_py_vol", e.target.value);
+    });
 
-        // Búsqueda en tiempo real
-        dom.searchInput.addEventListener('input', (e) => {
-            state.searchQuery = e.target.value;
-            dom.clearSearch.classList.toggle('hidden', !state.searchQuery);
-            applyFilters();
-        });
+    // Búsqueda y filtros
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      renderStations();
+    });
 
-        dom.clearSearch.addEventListener('click', () => {
-            state.searchQuery = '';
-            dom.searchInput.value = '';
-            dom.clearSearch.classList.add('hidden');
-            applyFilters();
-            dom.searchInput.focus();
-        });
+    document.getElementById("filterBar").addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      currentFilter = chip.dataset.filter;
+      renderStations();
+    });
 
-        // Filtros por categoría
-        dom.categoryFilters.addEventListener('click', (e) => {
-            const btn = e.target.closest('.filter-chip');
-            if (!btn) return;
-
-            document.querySelectorAll('.filter-chip').forEach(chip => {
-                chip.classList.remove('bg-emerald-500', 'text-zinc-950', 'shadow-sm', 'shadow-emerald-500/25');
-                chip.classList.add('bg-zinc-900', 'text-zinc-300', 'border', 'border-zinc-800');
-            });
-
-            btn.classList.remove('bg-zinc-900', 'text-zinc-300', 'border', 'border-zinc-800');
-            btn.classList.add('bg-emerald-500', 'text-zinc-950', 'shadow-sm', 'shadow-emerald-500/25');
-
-            state.activeCategory = btn.dataset.category;
-            applyFilters();
-        });
-
-        // Botón restablecer desde estado vacío
-        dom.resetFiltersBtn.addEventListener('click', () => {
-            state.searchQuery = '';
-            dom.searchInput.value = '';
-            dom.clearSearch.classList.add('hidden');
-            const allBtn = document.querySelector('[data-category="all"]');
-            if (allBtn) allBtn.click();
-        });
-
-        // Inicialización al cargar la página
-        window.addEventListener('DOMContentLoaded', () => {
-            updateVolumeIcon();
-            fetchParaguayStations();
-        });
-    </script>
+    // Iniciar app
+    fetchStations();
+  </script>
 </body>
 </html>
