@@ -102,7 +102,7 @@
     .search-box {
       flex: 1;
       min-width: 220px;
-      max-width: 420px;
+      max-width: 400px;
       position: relative;
     }
 
@@ -134,7 +134,7 @@
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
 
     .add-btn {
@@ -154,6 +154,21 @@
 
     .add-btn:hover {
       transform: scale(1.04);
+    }
+
+    .copy-url-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .copy-url-btn:hover {
+      border-color: var(--accent);
+      color: var(--text-main);
     }
 
     .status-pill {
@@ -346,7 +361,6 @@
       color: var(--danger);
     }
 
-    /* Modal para agregar radio manual */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -443,8 +457,8 @@
       top: 80px;
       right: 20px;
       background: #1e293b;
-      border: 1px solid var(--danger);
-      color: #fca5a5;
+      border: 1px solid var(--border);
+      color: var(--text-main);
       padding: 12px 16px;
       border-radius: 10px;
       font-size: 13px;
@@ -454,6 +468,11 @@
       align-items: center;
       gap: 8px;
       max-width: 360px;
+    }
+
+    .toast.error {
+      border-color: var(--danger);
+      color: #fca5a5;
     }
 
     .toast.show {
@@ -574,8 +593,8 @@
       grid-column: 1 / -1;
     }
 
-    @media (max-width: 640px) {
-      .volume-box, .status-pill {
+    @media (max-width: 720px) {
+      .volume-box, .status-pill, .copy-url-btn {
         display: none;
       }
     }
@@ -603,9 +622,10 @@
 
       <div class="header-actions">
         <button class="add-btn" id="openAddModalBtn">+ Agregar radio</button>
+        <button class="copy-url-btn" id="copyUrlBtn" title="Copiar enlace de la app">🔗 Copiar enlace</button>
         <div class="status-pill">
           <span class="status-dot"></span>
-          <span id="stationCount">Cargando...</span>
+          <span id="stationCount">Listo</span>
         </div>
       </div>
     </div>
@@ -622,17 +642,14 @@
   </header>
 
   <div class="toast" id="toastAlert">
-    <span>⚠️</span>
-    <span id="toastMsg">No se pudo conectar con esta emisora.</span>
+    <span id="toastIcon">⚠️</span>
+    <span id="toastMsg">Aviso</span>
   </div>
 
   <main>
-    <div class="stations-grid" id="stationsGrid">
-      <div class="empty-state">Sincronizando emisoras activas de Paraguay...</div>
-    </div>
+    <div class="stations-grid" id="stationsGrid"></div>
   </main>
 
-  <!-- Modal para agregar emisora personalizada -->
   <div class="modal-backdrop" id="addModal">
     <div class="modal">
       <h2>Agregar emisora manual</h2>
@@ -704,7 +721,83 @@
   <audio id="audioPlayer" preload="none" playsinline></audio>
 
   <script>
-    let apiStations = [];
+    // Emisoras base locales que cargan de inmediato sin depender de API externa
+    const BASE_STATIONS = [
+      {
+        stationuuid: "base-abc-cardinal",
+        name: "Radio ABC Cardinal 730 AM",
+        url_resolved: "https://rds3.desdeparaguay.net/abccardinal/abccardinal.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "noticias,deportes,actualidad"
+      },
+      {
+        stationuuid: "base-monumental",
+        name: "Radio Monumental 1080 AM",
+        url_resolved: "https://rds3.desdeparaguay.net/monumental/monumental.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "noticias,deportes,paraguay"
+      },
+      {
+        stationuuid: "base-venus",
+        name: "Radio Venus 105.1 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/venus/venus.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "pop,latina,hits"
+      },
+      {
+        stationuuid: "base-aspen",
+        name: "Radio Aspen 102.7 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/aspen/aspen.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "rock,clasicos,pop"
+      },
+      {
+        stationuuid: "base-rockandpop",
+        name: "Rock & Pop 95.5 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/rockandpop/rockandpop.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "rock,alternativo,clasicos"
+      },
+      {
+        stationuuid: "base-palma",
+        name: "Palma 106.5 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/palma/palma.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "cumbia,tropical,latina"
+      },
+      {
+        stationuuid: "base-farra",
+        name: "Radio Farra 101.3 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/farra/farra.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "cumbia,tropical,pop"
+      },
+      {
+        stationuuid: "base-urbana",
+        name: "Urbana 106.9 FM",
+        url_resolved: "https://rds3.desdeparaguay.net/urbana/urbana.stream/playlist.m3u8",
+        favicon: "",
+        state: "Asunción",
+        bitrate: 128,
+        tags: "pop,rock,hits"
+      }
+    ];
+
+    let apiStations = [...BASE_STATIONS];
     let customStations = JSON.parse(localStorage.getItem("radios_py_custom") || "[]");
     let favorites = JSON.parse(localStorage.getItem("radios_py_favs") || "[]");
     let currentFilter = "all";
@@ -728,12 +821,14 @@
     const playerFavBtn = document.getElementById("playerFavBtn");
     const volumeSlider = document.getElementById("volumeSlider");
     const toastAlert = document.getElementById("toastAlert");
+    const toastIcon = document.getElementById("toastIcon");
     const toastMsg = document.getElementById("toastMsg");
 
     const addModal = document.getElementById("addModal");
     const openAddModalBtn = document.getElementById("openAddModalBtn");
     const closeAddModalBtn = document.getElementById("closeAddModalBtn");
     const addStationForm = document.getElementById("addStationForm");
+    const copyUrlBtn = document.getElementById("copyUrlBtn");
 
     const savedVol = localStorage.getItem("radios_py_vol");
     audio.volume = savedVol !== null ? parseFloat(savedVol) : 0.85;
@@ -743,29 +838,50 @@
       return [...customStations, ...apiStations];
     }
 
-    function showToast(message) {
+    function showToast(message, isError = true) {
+      toastIcon.textContent = isError ? "⚠️" : "✅";
       toastMsg.textContent = message;
+      toastAlert.classList.toggle("error", isError);
       toastAlert.classList.add("show");
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toastAlert.classList.remove("show");
-      }, 4500);
+      }, 4000);
+    }
+
+    async function fetchWithTimeout(url, ms = 5000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        return res;
+      } catch (e) {
+        clearTimeout(timer);
+        throw e;
+      }
     }
 
     async function fetchStations() {
+      // Pintar inmediatamente las emisoras base para que nunca quede vacío
+      updateCounts();
+      renderStations();
+
       const endpoints = [
-        "https://de1.api.radio-browser.info/json/stations/search?countrycode=PY&lastcheckok=1&hidebroken=true&order=votes&reverse=true&limit=120",
-        "https://nl1.api.radio-browser.info/json/stations/search?countrycode=PY&lastcheckok=1&hidebroken=true&order=votes&reverse=true&limit=120"
+        "https://all.api.radio-browser.info/json/stations/search?countrycode=PY&lastcheckok=1&hidebroken=true&order=votes&reverse=true&limit=100",
+        "https://de1.api.radio-browser.info/json/stations/search?countrycode=PY&lastcheckok=1&hidebroken=true&order=votes&reverse=true&limit=100",
+        "https://at1.api.radio-browser.info/json/stations/search?countrycode=PY&lastcheckok=1&hidebroken=true&order=votes&reverse=true&limit=100",
+        "https://nl1.api.radio-browser.info/json/stations/search?countrycode=PY&lastcheckok=1&hidebroken=true&order=votes&reverse=true&limit=100"
       ];
 
       for (const endpoint of endpoints) {
         try {
-          const res = await fetch(endpoint);
+          const res = await fetchWithTimeout(endpoint, 5000);
           if (!res.ok) continue;
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
-            const seen = new Set();
-            apiStations = data.filter(st => {
+            const seen = new Set(BASE_STATIONS.map(s => s.name.toLowerCase()));
+            const extra = data.filter(st => {
               const url = (st.url_resolved || st.url || "").trim();
               if (!url) return false;
               const key = st.name.trim().toLowerCase();
@@ -773,16 +889,15 @@
               seen.add(key);
               return true;
             });
+            apiStations = [...BASE_STATIONS, ...extra];
             updateCounts();
             renderStations();
             return;
           }
         } catch (err) {
-          console.warn("Reintentando servidor alternativo...", err);
+          console.warn("Servidor API lento, probando siguiente...", err);
         }
       }
-      updateCounts();
-      renderStations();
     }
 
     function updateCounts() {
@@ -833,7 +948,7 @@
       if (currentFilter === "custom") return Boolean(station.isCustom);
       if (currentFilter === "fav") return favorites.includes(station.stationuuid);
       if (currentFilter === "news") return /news|notic|sport|deport|talk|am\b|actualidad|period/.test(text);
-      if (currentFilter === "pop") return /pop|latin|hits|top|romantic|disney|venus/.test(text);
+      if (currentFilter === "pop") return /pop|latin|hits|top|romantic|disney|venus|urbana/.test(text);
       if (currentFilter === "rock") return /rock|classic|clásic|retro|80s|90s|aspen|metal|indie/.test(text);
       if (currentFilter === "cumbia") return /cumbia|tropic|cachaca|folklore|paraguay|farra|palma|vallenato/.test(text);
       return true;
@@ -866,10 +981,10 @@
             <div class="station-logo">${logoHtml}</div>
             <div class="station-info">
               <div class="station-name" title="${station.name}">${station.name}</div>
-              <div class="station-meta">📍 ${station.state || "Paraguay"} ${station.bitrate ? `• \${station.bitrate}k` : ""}</div>
+              <div class="station-meta">📍 ${station.state || "Paraguay"} ${station.bitrate ? `• ${station.bitrate}k` : ""}</div>
               <div class="station-tags">
                 ${station.isCustom ? `<span class="tag custom">Manual</span>` : ""}
-                ${tagList.map(t => `<span class="tag">\${t}</span>`).join("")}
+                ${tagList.map(t => `<span class="tag">${t}</span>`).join("")}
               </div>
             </div>
             <div class="card-actions">
@@ -879,7 +994,7 @@
                 </svg>
               </button>
               ${station.isCustom ? `
-                <button class="icon-btn del" onclick="deleteCustomStation('\${station.stationuuid}', event)" title="Eliminar radio">
+                <button class="icon-btn del" onclick="deleteCustomStation('${station.stationuuid}', event)" title="Eliminar radio">
                   <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <polyline points="3 6 5 6 21 6"></polyline>
                     <path d="M19 6l-1 14H6L5 6"></path>
@@ -954,7 +1069,7 @@
       updatePlayIcon();
       playerStatus.textContent = "Señal bloqueada o fuera de línea";
       playerStatus.classList.add("error");
-      showToast("Esta radio no permite reproducción externa o está caída. Prueba otra.");
+      showToast("Esta radio no permite reproducción externa o está caída. Prueba otra.", true);
     }
 
     function updatePlayIcon() {
@@ -969,4 +1084,124 @@
       if ("mediaSession" in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: station.name,
-          artist: station.state || "Radio en vivo -
+          artist: station.state || "Radio en vivo - Paraguay",
+          album: "Radios PY",
+          artwork: station.favicon ? [{ src: station.favicon, sizes: "256x256", type: "image/png" }] : []
+        });
+        navigator.mediaSession.setActionHandler("play", () => {
+          if (currentStation) playStation(currentStation.stationuuid);
+        });
+        navigator.mediaSession.setActionHandler("pause", () => {
+          audio.pause();
+        });
+      }
+    }
+
+    audio.addEventListener("playing", () => {
+      isPlaying = true;
+      updatePlayIcon();
+      playerStatus.textContent = "● Transmitiendo en vivo";
+      playerStatus.classList.remove("error");
+    });
+
+    audio.addEventListener("pause", () => {
+      isPlaying = false;
+      updatePlayIcon();
+      if (!playerStatus.classList.contains("error")) {
+        playerStatus.textContent = "Pausado";
+      }
+    });
+
+    audio.addEventListener("error", () => {
+      if (currentStation) handlePlayError();
+    });
+
+    playPauseBtn.addEventListener("click", () => {
+      if (!currentStation) {
+        const list = getAllStations();
+        if (list.length > 0) playStation(list[0].stationuuid);
+        return;
+      }
+      if (isPlaying) {
+        audio.pause();
+        cleanupHls();
+      } else {
+        playStation(currentStation.stationuuid);
+      }
+    });
+
+    playerFavBtn.addEventListener("click", () => {
+      if (currentStation) toggleFavorite(currentStation.stationuuid);
+    });
+
+    volumeSlider.addEventListener("input", (e) => {
+      audio.volume = parseFloat(e.target.value);
+      localStorage.setItem("radios_py_vol", e.target.value);
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      renderStations();
+    });
+
+    document.getElementById("filterBar").addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      currentFilter = chip.dataset.filter;
+      renderStations();
+    });
+
+    copyUrlBtn.addEventListener("click", () => {
+      navigator.clipboard.writeText(window.location.href).then(() => {
+        showToast("Enlace copiado al portapapeles: " + window.location.href, false);
+      });
+    });
+
+    openAddModalBtn.addEventListener("click", () => addModal.classList.add("open"));
+    closeAddModalBtn.addEventListener("click", () => addModal.classList.remove("open"));
+    addModal.addEventListener("click", (e) => {
+      if (e.target === addModal) addModal.classList.remove("open");
+    });
+
+    addStationForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("customName").value.trim();
+      const url = document.getElementById("customUrl").value.trim();
+      const city = document.getElementById("customCity").value.trim() || "Paraguay";
+      const category = document.getElementById("customCategory").value;
+
+      if (!name || !url) return;
+
+      const newStation = {
+        stationuuid: "custom-" + Date.now(),
+        name,
+        url_resolved: url,
+        state: city,
+        tags: category,
+        favicon: "",
+        isCustom: true
+      };
+
+      customStations.unshift(newStation);
+      localStorage.setItem("radios_py_custom", JSON.stringify(customStations));
+      addStationForm.reset();
+      addModal.classList.remove("open");
+      updateCounts();
+      renderStations();
+      playStation(newStation.stationuuid);
+    });
+
+    fetchStations();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js")
+          .then(reg => reg.update())
+          .catch(err => console.warn("Error SW:", err));
+      });
+    }
+  </script>
+</body>
+</html>
