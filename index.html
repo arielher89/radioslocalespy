@@ -232,6 +232,11 @@
       border-color: var(--accent);
     }
 
+    .chip.restore {
+      border-style: dashed;
+      font-size: 12px;
+    }
+
     main {
       max-width: 1200px;
       margin: 20px auto;
@@ -639,6 +644,7 @@
       <button class="chip" data-filter="pop">Pop / Latina</button>
       <button class="chip" data-filter="rock">Rock / Clásicos</button>
       <button class="chip" data-filter="cumbia">Cumbia / Tropical</button>
+      <button class="chip restore" id="restoreBrokenBtn" style="display:none;">↺ Restaurar ocultas (<span id="brokenCount">0</span>)</button>
     </div>
   </header>
 
@@ -722,85 +728,12 @@
   <audio id="audioPlayer" preload="none" playsinline></audio>
 
   <script>
-    // Emisoras base locales que cargan de inmediato sin depender de API externa
-    const BASE_STATIONS = [
-      {
-        stationuuid: "base-abc-cardinal",
-        name: "Radio ABC Cardinal 730 AM",
-        url_resolved: "https://rds3.desdeparaguay.net/abccardinal/abccardinal.stream/playlist.m3u8",
-        favicon: "",
-        state: "Asunción",
-        bitrate: 128,
-        tags: "noticias,deportes,actualidad"
-      },
-      {
-        stationuuid: "base-monumental",
-        name: "Radio Monumental 1080 AM",
-        url_resolved: "https://rds3.desdeparaguay.net/monumental/monumental.stream/playlist.m3u8",
-        favicon: "",
-        state: "Asunción",
-        bitrate: 128,
-        tags: "noticias,deportes,paraguay"
-      },
-      {
-        stationuuid: "base-venus",
-        name: "Radio Venus 105.1 FM",
-        url_resolved: "https://rds3.desdeparaguay.net/venus/venus.stream/playlist.m3u8",
-        favicon: "",
-        state: "Asunción",
-        bitrate: 128,
-        tags: "pop,latina,hits"
-      },
-      {
-        stationuuid: "base-aspen",
-        name: "Radio Aspen 102.7 FM",
-        url_resolved: "https://rds3.desdeparaguay.net/aspen/aspen.stream/playlist.m3u8",
-        favicon: "",
-        state: "Asunción",
-        bitrate: 128,
-        tags: "rock,clasicos,pop"
-      },
-      {
-        stationuuid: "base-rockandpop",
-        name: "Rock & Pop 95.5 FM",
-        url_resolved: "https://rds3.desdeparaguay.net/rockandpop/rockandpop.stream/playlist.m3u8",
-        favicon: "",
-        state: "Asunción",
-        bitrate: 128,
-        tags: "rock,alternativo,clasicos"
-      },
-      {
-        stationuuid: "base-palma",
-        name: "Palma 106.5 FM",
-        url_resolved: "https://rds3.desdeparaguay.net/palma/palma.stream/playlist.m3u8",
-        favicon: "",
-        state: "Asunción",
-        bitrate: 128,
-        tags: "cumbia,tropical,latina"
-      },
-      {
-        stationuuid: "base-farra",
-        name: "Radio Farra 101.3 FM",
-        url_resolved: "https://rds3.desdeparaguay.net/farra/farra.stream/playlist.m3u8",
-        favicon: "",
-        state: "Asunción",
-        bitrate: 128,
-        tags: "cumbia,tropical,pop"
-      },
-      {
-        stationuuid: "base-urbana",
-        name: "Urbana 106.9 FM",
-        url_resolved: "https://rds3.desdeparaguay.net/urbana/urbana.stream/playlist.m3u8",
-        favicon: "",
-        state: "Asunción",
-        bitrate: 128,
-        tags: "pop,rock,hits"
-      }
-    ];
+    const WORKER_PROXY = "https://radio-proxy.arielher89.workers.dev/?url=";
 
-    let apiStations = [...BASE_STATIONS];
+    let apiStations = [];
     let customStations = JSON.parse(localStorage.getItem("radios_py_custom") || "[]");
     let favorites = JSON.parse(localStorage.getItem("radios_py_favs") || "[]");
+    let brokenStations = JSON.parse(localStorage.getItem("radios_py_broken") || "[]");
     let currentFilter = "all";
     let searchQuery = "";
     let currentStation = null;
@@ -814,6 +747,8 @@
     const stationCountEl = document.getElementById("stationCount");
     const favCountEl = document.getElementById("favCount");
     const customCountEl = document.getElementById("customCount");
+    const brokenCountEl = document.getElementById("brokenCount");
+    const restoreBrokenBtn = document.getElementById("restoreBrokenBtn");
     const playerTitle = document.getElementById("playerTitle");
     const playerStatus = document.getElementById("playerStatus");
     const playerLogo = document.getElementById("playerLogo");
@@ -836,7 +771,9 @@
     volumeSlider.value = audio.volume;
 
     function getAllStations() {
-      return [...customStations, ...apiStations];
+      return [...customStations, ...apiStations].filter(
+        s => !brokenStations.includes(s.stationuuid)
+      );
     }
 
     function showToast(message, isError = true) {
@@ -864,7 +801,6 @@
     }
 
     async function fetchStations() {
-      // Pintar inmediatamente las emisoras base para que nunca quede vacío
       updateCounts();
       renderStations();
 
@@ -881,8 +817,8 @@
           if (!res.ok) continue;
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
-            const seen = new Set(BASE_STATIONS.map(s => s.name.toLowerCase()));
-            const extra = data.filter(st => {
+            const seen = new Set();
+            apiStations = data.filter(st => {
               const url = (st.url_resolved || st.url || "").trim();
               if (!url) return false;
               const key = st.name.trim().toLowerCase();
@@ -890,7 +826,6 @@
               seen.add(key);
               return true;
             });
-            apiStations = [...BASE_STATIONS, ...extra];
             updateCounts();
             renderStations();
             return;
@@ -905,6 +840,8 @@
       stationCountEl.textContent = `${getAllStations().length} emisoras`;
       favCountEl.textContent = favorites.length;
       customCountEl.textContent = customStations.length;
+      brokenCountEl.textContent = brokenStations.length;
+      restoreBrokenBtn.style.display = brokenStations.length > 0 ? "flex" : "none";
     }
 
     function toggleFavorite(uuid, event) {
@@ -1008,16 +945,10 @@
       }).join("");
     }
 
-const WORKER_PROXY = "https://radio-proxy.arielher89.workers.dev/?url=";
-
     function normalizeStreamUrl(rawUrl) {
       const url = (rawUrl || "").trim();
-      const needsProxy =
-        url.startsWith("http://") ||
-        url.includes("desdeparaguay.net") ||
-        url.includes("asurahosting.com");
-
-      if (needsProxy) {
+      // Solo enrutar por proxy los enlaces http:// antiguos sin SSL
+      if (url.startsWith("http://")) {
         return WORKER_PROXY + encodeURIComponent(url);
       }
       return url;
@@ -1073,9 +1004,20 @@ const WORKER_PROXY = "https://radio-proxy.arielher89.workers.dev/?url=";
     function handlePlayError() {
       isPlaying = false;
       updatePlayIcon();
-      playerStatus.textContent = "Señal bloqueada o fuera de línea";
+      playerStatus.textContent = "Señal fuera de línea (ocultada)";
       playerStatus.classList.add("error");
-      showToast("Esta radio no permite reproducción externa o está caída. Prueba otra.", true);
+
+      if (currentStation && !currentStation.isCustom) {
+        if (!brokenStations.includes(currentStation.stationuuid)) {
+          brokenStations.push(currentStation.stationuuid);
+          localStorage.setItem("radios_py_broken", JSON.stringify(brokenStations));
+          updateCounts();
+          renderStations();
+        }
+        showToast(`"${currentStation.name}" está fuera de línea y se ocultó de la lista.`, true);
+      } else {
+        showToast("No se pudo conectar con esta emisora. Verifica el enlace.", true);
+      }
     }
 
     function updatePlayIcon() {
@@ -1151,8 +1093,16 @@ const WORKER_PROXY = "https://radio-proxy.arielher89.workers.dev/?url=";
     });
 
     document.getElementById("filterBar").addEventListener("click", (e) => {
+      if (e.target.closest("#restoreBrokenBtn")) {
+        brokenStations = [];
+        localStorage.removeItem("radios_py_broken");
+        updateCounts();
+        renderStations();
+        showToast("Se restauraron todas las emisoras ocultas.", false);
+        return;
+      }
       const chip = e.target.closest(".chip");
-      if (!chip) return;
+      if (!chip || !chip.dataset.filter) return;
       document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
       chip.classList.add("active");
       currentFilter = chip.dataset.filter;
